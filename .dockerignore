@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+.git
+.gitignore
+.env
+.env.local
+*.log
+tests
+.vscode
+README.md
+docker-compose.yml
+.dockerignore
+zis/

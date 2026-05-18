@@ -1,0 +1,135 @@
+{
+  "name": "process_shopify_order",
+  "description": "Recebe pedido do Shopify, cria user/conversation no Sunco e dispara template WhatsApp",
+  "subflows": [],
+  "steps": [
+    {
+      "name": "extract_order_data",
+      "type": "action.zis.transform",
+      "config": {
+        "transform_template": {
+          "order_id": "{{event.data.id}}",
+          "order_name": "{{event.data.name}}",
+          "total_price": "{{event.data.total_price}}",
+          "currency": "{{event.data.currency}}",
+          "customer_id": "{{event.data.customer.id}}",
+          "customer_first_name": "{{event.data.customer.first_name}}",
+          "customer_last_name": "{{event.data.customer.last_name}}",
+          "customer_phone_raw": "{{event.data.customer.phone}}",
+          "shipping_phone_raw": "{{event.data.shipping_address.phone}}"
+        }
+      },
+      "output_key": "order"
+    },
+    {
+      "name": "validate_phone",
+      "type": "action.zis.conditional",
+      "config": {
+        "condition": "{{order.customer_phone_raw}} != null || {{order.shipping_phone_raw}} != null"
+      },
+      "on_false": {
+        "step": "end_no_phone"
+      }
+    },
+    {
+      "name": "upsert_sunco_user",
+      "type": "action.http.request",
+      "config": {
+        "connection": "sunco_connection",
+        "method": "PUT",
+        "url": "/v2/apps/{{connection.sunco_app_id}}/users/{{order.customer_id}}",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "profile": {
+            "givenName": "{{order.customer_first_name}}",
+            "surname": "{{order.customer_last_name}}",
+            "locale": "pt-BR"
+          }
+        }
+      },
+      "output_key": "sunco_user"
+    },
+    {
+      "name": "create_conversation",
+      "type": "action.http.request",
+      "config": {
+        "connection": "sunco_connection",
+        "method": "POST",
+        "url": "/v2/apps/{{connection.sunco_app_id}}/conversations",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "type": "personal",
+          "participants": [
+            {
+              "userExternalId": "{{order.customer_id}}",
+              "subscribeSDKClient": false
+            }
+          ]
+        }
+      },
+      "output_key": "conversation"
+    },
+    {
+      "name": "send_whatsapp_template",
+      "type": "action.http.request",
+      "config": {
+        "connection": "sunco_connection",
+        "method": "POST",
+        "url": "/v2/apps/{{connection.sunco_app_id}}/conversations/{{conversation.body.conversation.id}}/messages",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "author": {
+            "role": "appMaker"
+          },
+          "content": {
+            "type": "text",
+            "text": "fallback"
+          },
+          "override": {
+            "whatsapp": {
+              "payload": {
+                "type": "template",
+                "template": {
+                  "name": "pedido_confirmado",
+                  "language": {
+                    "policy": "deterministic",
+                    "code": "pt_BR"
+                  },
+                  "components": [
+                    {
+                      "type": "body",
+                      "parameters": [
+                        { "type": "text", "text": "{{order.customer_first_name}}" },
+                        { "type": "text", "text": "{{order.order_name}}" },
+                        { "type": "text", "text": "{{order.currency}} {{order.total_price}}" }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "output_key": "send_result",
+      "retry": {
+        "max_retries": 3,
+        "backoff_seconds": 2
+      }
+    },
+    {
+      "name": "end_success",
+      "type": "action.zis.complete"
+    },
+    {
+      "name": "end_no_phone",
+      "type": "action.zis.complete"
+    }
+  ]
+}

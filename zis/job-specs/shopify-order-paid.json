@@ -1,0 +1,8 @@
+{
+  "name": "shopify_order_paid",
+  "description": "Recebe webhook orders/paid da Shopify e dispara notificação WhatsApp",
+  "event_source": "zis",
+  "event_type": "inbound_webhook",
+  "flow_name": "process_shopify_order",
+  "uuid": "shopify_order_paid_v1"
+}

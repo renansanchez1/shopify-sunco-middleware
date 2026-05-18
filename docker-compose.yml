@@ -1,0 +1,84 @@
+services:
+  # Redis para fila BullMQ
+  redis:
+    image: redis:7-alpine
+    container_name: middleware-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    command: redis-server --appendonly yes
+
+  # API que recebe webhooks da Shopify
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: middleware-api
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SHOPIFY_WEBHOOK_SECRET: ${SHOPIFY_WEBHOOK_SECRET}
+      SHOPIFY_STORE_DOMAIN: ${SHOPIFY_STORE_DOMAIN}
+      SHOPIFY_ACCESS_TOKEN: ${SHOPIFY_ACCESS_TOKEN}
+      SHOPIFY_API_VERSION: ${SHOPIFY_API_VERSION:-2024-10}
+      SUNCO_APP_ID: ${SUNCO_APP_ID}
+      SUNCO_KEY_ID: ${SUNCO_KEY_ID}
+      SUNCO_KEY_SECRET: ${SUNCO_KEY_SECRET}
+      SUNCO_INTEGRATION_ID: ${SUNCO_INTEGRATION_ID}
+      TEMPLATE_PEDIDO_CONFIRMADO: ${TEMPLATE_PEDIDO_CONFIRMADO:-pedido_confirmado}
+      TEMPLATE_PEDIDO_ENVIADO: ${TEMPLATE_PEDIDO_ENVIADO:-pedido_enviado}
+      TEMPLATE_LANGUAGE: ${TEMPLATE_LANGUAGE:-pt_BR}
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', '-q', 'http://localhost:3000/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Worker que processa fila e dispara notificações no Sunco
+  # Roda a mesma imagem da API mas com command diferente
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: middleware-worker
+    restart: unless-stopped
+    command: ['node', 'dist/workers/notification.worker.js']
+    environment:
+      NODE_ENV: production
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SHOPIFY_WEBHOOK_SECRET: ${SHOPIFY_WEBHOOK_SECRET}
+      SHOPIFY_STORE_DOMAIN: ${SHOPIFY_STORE_DOMAIN}
+      SHOPIFY_ACCESS_TOKEN: ${SHOPIFY_ACCESS_TOKEN}
+      SUNCO_APP_ID: ${SUNCO_APP_ID}
+      SUNCO_KEY_ID: ${SUNCO_KEY_ID}
+      SUNCO_KEY_SECRET: ${SUNCO_KEY_SECRET}
+      SUNCO_INTEGRATION_ID: ${SUNCO_INTEGRATION_ID}
+      TEMPLATE_PEDIDO_CONFIRMADO: ${TEMPLATE_PEDIDO_CONFIRMADO:-pedido_confirmado}
+      TEMPLATE_PEDIDO_ENVIADO: ${TEMPLATE_PEDIDO_ENVIADO:-pedido_enviado}
+      TEMPLATE_LANGUAGE: ${TEMPLATE_LANGUAGE:-pt_BR}
+    depends_on:
+      redis:
+        condition: service_healthy
+    # Para escalar: docker compose up -d --scale worker=3
+    deploy:
+      replicas: 1
+
+volumes:
+  redis-data:
+    driver: local

@@ -1,0 +1,36 @@
+{
+  "name": "shopify-sunco-middleware",
+  "version": "1.0.0",
+  "description": "Middleware Shopify → Sunshine Conversations (WhatsApp via Zendesk)",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node-dev --respawn src/index.ts",
+    "worker": "ts-node-dev --respawn src/workers/notification.worker.ts",
+    "register-webhooks": "ts-node src/scripts/register-shopify-webhooks.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "bullmq": "^5.0.0",
+    "dotenv": "^16.3.0",
+    "express": "^4.18.0",
+    "ioredis": "^5.3.0",
+    "pino": "^8.16.0",
+    "pino-http": "^8.5.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.0",
+    "@types/node": "^20.10.0",
+    "@types/supertest": "^6.0.0",
+    "@vitest/coverage-v8": "^1.2.0",
+    "supertest": "^6.3.0",
+    "ts-node": "^10.9.0",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.3.0",
+    "vitest": "^1.2.0"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "sunco_connection",
+  "type": "basic_auth",
+  "description": "Conexão autenticada para Sunshine Conversations API",
+  "host": "api.smooch.io",
+  "data": {
+    "username": "${SUNCO_KEY_ID}",
+    "password": "${SUNCO_KEY_SECRET}"
+  },
+  "allowed_domains": ["api.smooch.io"]
+}
